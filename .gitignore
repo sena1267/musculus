@@ -1,0 +1,24 @@
+# ローカル SQLite（WAL モードでは -wal / -shm ファイルも作られる）
+*.db
+*.db-wal
+*.db-shm
+
+# 環境変数（Turso のトークンなどを置く）
+.env
+.env.*
+!.env.example
+
+# エディタ・OS
+.DS_Store
+.idea/
+.vscode/
+
+# プロジェクト内にインストールするツール（make lint が自動で取得する）
+backend/bin/
+
+# フロントエンド
+node_modules/
+dist/
+
+# air（ホットリロード）の一時ファイル
+tmp/

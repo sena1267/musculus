@@ -1,0 +1,33 @@
+# 禁止ルールには「なぜダメか」「どう直すか」をメッセージで添える。
+version: "2"
+
+linters:
+  # standard = errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - depguard # パッケージの import をファイル単位で禁止する（層の境界を守る）
+    - errorlint # エラーを == で比較せず errors.Is / errors.As を使っているか
+    - misspell # 英単語のスペルミス（コメント・文字列も対象）
+    - sloglint # slog の書き方を揃える
+
+  settings:
+    depguard:
+      rules:
+        # ID の生成は internal/genid に集約する。uuid を直接使えるのは internal/genid だけ。
+        id-generation:
+          files:
+            - $all
+            - "!**/internal/genid/*.go"
+          deny:
+            - pkg: uuid
+              desc: UUIDのバージョンを固定するために`internal/genid`パッケージの`genid.New()`関数を使用する
+    sloglint:
+      # slog のキーは snake_case に揃える（例: "elapsed_ms"）
+      key-naming-case: snake
+      # slog.Info("msg", "key", value) の形に揃える（slog.String(...) 等と混在させない）
+      kv-only: true
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
