@@ -7,6 +7,7 @@ require (
 	github.com/go-faster/jx v1.2.0
 	github.com/ogen-go/ogen v1.26.0
 	github.com/pressly/goose/v3 v3.30.1
+	github.com/tursodatabase/turso-go-platform-libs v0.8.4
 	turso.tech/database/tursogo v0.8.4
 )
 
@@ -23,7 +24,6 @@ require (
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/sethvargo/go-retry v0.5.0 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
-	github.com/tursodatabase/turso-go-platform-libs v0.8.4 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect

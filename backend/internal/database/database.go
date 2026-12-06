@@ -17,6 +17,10 @@ import (
 
 // Open は path のファイルを DB として開き、接続できることを確認してから返します。外部キー制約は常に有効です。
 func Open(ctx context.Context, path string) (*sql.DB, error) {
+	if err := loadLibrary(); err != nil {
+		return nil, fmt.Errorf("load turso library: %w", err)
+	}
+
 	connector, err := turso.NewConnector(path)
 	if err != nil {
 		return nil, fmt.Errorf("create connector: %w", err)
