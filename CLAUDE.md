@@ -1,10 +1,11 @@
 # musculus
 
-筋トレ記録と食事管理の Web アプリ。`backend/`（Go の API サーバー）と `frontend/`（React SPA、未作成）のモノレポ。
+筋トレ記録と食事管理の Web アプリ。`api/`（TypeSpec の API 定義）、`backend/`（Go の API サーバー）、`frontend/`（React SPA、未作成）のモノレポ。
 
 ## コマンド（`backend/` で実行）
 
 - `make check`: lint とテスト。作業を完了とする前に必ず通す
+- `make gen`: コードを生成する。API を変えるときは `api/main.tsp` を、SQL を変えるときは `backend/internal/store/query/` を編集してから実行する
 - `make fmt`: フォーマットを自動修正する
 - `make run`: サーバーを起動する（起動時にマイグレーションを適用する）
 

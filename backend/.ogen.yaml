@@ -1,0 +1,7 @@
+generator:
+  features:
+    disable:
+      # OpenTelemetry 連携。使わないので、生成コードが otel パッケージに依存しないようにする
+      - ogen/otel
+      # 未実装の操作を「501 を返すスタブ」で埋める型。API に操作を足したら、実装するまでコンパイルエラーにするため使わない
+      - ogen/unimplemented

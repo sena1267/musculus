@@ -4,7 +4,6 @@ package main
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,7 +12,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sena1267/musculus/backend/internal/api"
 	"github.com/sena1267/musculus/backend/internal/database"
+	"github.com/sena1267/musculus/backend/internal/openapi"
+	"github.com/sena1267/musculus/backend/internal/store"
 )
 
 // main は run を呼び、エラーなら終了コード 1 で終わるだけにする。
@@ -48,13 +50,14 @@ func run() error {
 		return fmt.Errorf("migrate database: %w", err)
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/health", handleHealth)
-	mux.HandleFunc("GET /api/hello/{name}", handleHello)
+	handler, err := openapi.NewServer(api.NewHandler(store.NewExerciseStore(db)))
+	if err != nil {
+		return fmt.Errorf("openapi new server: %w", err)
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           mux,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -76,23 +79,4 @@ func run() error {
 	defer cancel()
 
 	return srv.Shutdown(shutdownCtx)
-}
-
-func handleHealth(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
-// handleHello はパスパラメータの練習用ハンドラです（ステップ4で消します）。
-func handleHello(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	writeJSON(w, http.StatusOK, map[string]string{"message": fmt.Sprintf("Hello, %s!", name)})
-}
-
-// writeJSON は v を JSON に変換し、ステータスコード付きでレスポンスに書き出す。
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
-		slog.Error("failed to write JSON", "error", err)
-	}
 }
