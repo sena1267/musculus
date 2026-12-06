@@ -9,7 +9,7 @@ import (
 
 func TestOpen_Constraints(t *testing.T) {
 	t.Parallel()
-	db, err := database.Open(t.Context(), "file:"+filepath.Join(t.TempDir(), "test.db"))
+	db, err := database.Open(t.Context(), filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatalf("Open() error = %v", err)
 	}

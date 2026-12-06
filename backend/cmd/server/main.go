@@ -32,8 +32,8 @@ func run() error {
 
 	port := cmp.Or(os.Getenv("PORT"), "8080")
 
-	dbURL := cmp.Or(os.Getenv("DATABASE_URL"), "file:musculus.db")
-	db, err := database.Open(ctx, dbURL)
+	dbPath := cmp.Or(os.Getenv("DATABASE_PATH"), "musculus.db")
+	db, err := database.Open(ctx, dbPath)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}

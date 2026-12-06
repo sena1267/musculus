@@ -1,7 +1,6 @@
 // Package database は DB への接続とマイグレーションを担当します。
 //
-// DB には Turso Database（SQLite 互換）を使います。ローカルでは "file:musculus.db" のような DATABASE_URL で
-// ファイルを直接開きます。
+// DB には Turso Database（SQLite 互換）を使います。
 package database
 
 import (
@@ -16,13 +15,8 @@ import (
 	turso "turso.tech/database/tursogo"
 )
 
-// Open は dsn の DB を開き、接続できることを確認してから返します。外部キー制約は常に有効です。
-func Open(ctx context.Context, dsn string) (*sql.DB, error) {
-	path, ok := strings.CutPrefix(dsn, "file:")
-	if !ok {
-		return nil, fmt.Errorf("unsupported DATABASE_URL: %q", dsn)
-	}
-
+// Open は path のファイルを DB として開き、接続できることを確認してから返します。外部キー制約は常に有効です。
+func Open(ctx context.Context, path string) (*sql.DB, error) {
 	connector, err := turso.NewConnector(path)
 	if err != nil {
 		return nil, fmt.Errorf("create connector: %w", err)
