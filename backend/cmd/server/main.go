@@ -14,7 +14,6 @@ import (
 
 	"github.com/sena1267/musculus/backend/internal/api"
 	"github.com/sena1267/musculus/backend/internal/database"
-	"github.com/sena1267/musculus/backend/internal/openapi"
 	"github.com/sena1267/musculus/backend/internal/store"
 )
 
@@ -50,9 +49,9 @@ func run() error {
 		return fmt.Errorf("migrate database: %w", err)
 	}
 
-	handler, err := openapi.NewServer(api.NewHandler(store.NewExerciseStore(db)))
+	handler, err := api.NewServer(store.NewExerciseStore(db))
 	if err != nil {
-		return fmt.Errorf("openapi new server: %w", err)
+		return fmt.Errorf("api new server: %w", err)
 	}
 
 	srv := &http.Server{

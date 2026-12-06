@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/sena1267/musculus/backend/internal/openapi"
 	"github.com/sena1267/musculus/backend/internal/store"
@@ -15,9 +16,9 @@ type Handler struct {
 	exercises *store.ExerciseStore
 }
 
-// NewHandler は exercises を使う Handler を作ります。
-func NewHandler(exercises *store.ExerciseStore) *Handler {
-	return &Handler{exercises: exercises}
+// NewServer は exercises を使う API サーバーを作ります。
+func NewServer(exercises *store.ExerciseStore) (http.Handler, error) {
+	return openapi.NewServer(&Handler{exercises: exercises}, openapi.WithErrorHandler(handleServerError))
 }
 
 func (h *Handler) GetHealth(ctx context.Context) (*openapi.Health, error) {

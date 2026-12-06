@@ -32,7 +32,7 @@ func newServer(t *testing.T) (server http.Handler, closeDB func()) {
 	if err := database.Migrate(t.Context(), db); err != nil {
 		t.Fatalf("migrate database: %v", err)
 	}
-	server, err = openapi.NewServer(api.NewHandler(store.NewExerciseStore(db)))
+	server, err = api.NewServer(store.NewExerciseStore(db))
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}
@@ -50,6 +50,9 @@ func request[T any](t *testing.T, server http.Handler, method, path, body string
 	server.ServeHTTP(rec, req)
 	if rec.Code != wantStatus {
 		t.Fatalf("%s %s: status = %d, want %d (body: %s)", method, path, rec.Code, wantStatus, rec.Body)
+	}
+	if strings.HasSuffix(rec.Body.String(), "\n") {
+		t.Errorf("%s %s: body %q ends with a newline", method, path, rec.Body)
 	}
 	var got T
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
@@ -86,6 +89,50 @@ func TestExercises_Errors(t *testing.T) {
 		server, _ := newServer(t)
 		request[openapi.Exercise](t, server, http.MethodPost, "/api/exercises", benchPress, http.StatusOK)
 		request[openapi.Error](t, server, http.MethodPost, "/api/exercises", benchPress, http.StatusConflict)
+	})
+
+	t.Run("invalid exercise", func(t *testing.T) {
+		t.Parallel()
+		server, _ := newServer(t)
+		tests := []struct {
+			name string
+			body string
+			want string
+		}{
+			{"empty name", `{"name":"","bodyPart":"胸"}`, "名前を入力してください"},
+			{"long name", `{"name":"` + strings.Repeat("あ", 51) + `","bodyPart":"胸"}`, "名前は50文字以内で入力してください"},
+			{"blank body part", `{"name":"ベンチプレス","bodyPart":"　"}`, "部位を入力してください"},
+			{"long body part", `{"name":"ベンチプレス","bodyPart":"` + strings.Repeat("あ", 21) + `"}`, "部位は20文字以内で入力してください"},
+			{"two violations", `{"name":" ","bodyPart":""}`, "名前を入力してください、部位を入力してください"},
+		}
+		for _, tt := range tests {
+			got := request[openapi.Error](t, server, http.MethodPost, "/api/exercises", tt.body, http.StatusBadRequest)
+			if got.Message != tt.want {
+				t.Errorf("%s: message = %q, want %q", tt.name, got.Message, tt.want)
+			}
+		}
+	})
+
+	t.Run("malformed request", func(t *testing.T) {
+		t.Parallel()
+		server, _ := newServer(t)
+		tests := []struct {
+			name   string
+			method string
+			path   string
+			body   string
+		}{
+			{"broken JSON", http.MethodPost, "/api/exercises", `{"name":`},
+			{"missing field", http.MethodPost, "/api/exercises", `{"name":"ベンチプレス"}`},
+			{"wrong type", http.MethodPost, "/api/exercises", `{"name":1,"bodyPart":"胸"}`},
+			{"id is not a UUID", http.MethodGet, "/api/exercises/abc", ""},
+		}
+		for _, tt := range tests {
+			got := request[openapi.Error](t, server, tt.method, tt.path, tt.body, http.StatusBadRequest)
+			if got.Message != "リクエストの形式が正しくありません" {
+				t.Errorf("%s: message = %q", tt.name, got.Message)
+			}
+		}
 	})
 
 	t.Run("unknown id", func(t *testing.T) {

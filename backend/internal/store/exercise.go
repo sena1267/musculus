@@ -38,8 +38,16 @@ func NewExerciseStore(db *sql.DB) *ExerciseStore {
 	return &ExerciseStore{queries: sqlcgen.New(db)}
 }
 
-// Create は種目を登録し、登録した行を返します。name が登録済みなら ErrConflict を返します。
+// Create は種目を登録し、登録した行を返します。
+// 不変条件に違反していれば *ValidationError を、name が登録済みなら ErrConflict を返します。
 func (s *ExerciseStore) Create(ctx context.Context, name, bodyPart string) (Exercise, error) {
+	var v validator
+	v.text(FieldExerciseName, name)
+	v.text(FieldExerciseBodyPart, bodyPart)
+	if err := v.err(); err != nil {
+		return Exercise{}, err
+	}
+
 	exercise, err := s.queries.CreateExercise(ctx, sqlcgen.CreateExerciseParams{
 		ID:       genid.New(),
 		Name:     name,
