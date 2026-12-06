@@ -1,11 +1,50 @@
 package database_test
 
 import (
+	"bytes"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/sena1267/musculus/backend/internal/database"
 )
+
+const childDBDirEnv = "MUSCULUS_TEST_CHILD_DB_DIR"
+
+func TestOpen_ConcurrentProcesses(t *testing.T) {
+	if dir := os.Getenv(childDBDirEnv); dir != "" {
+		db, err := database.Open(t.Context(), filepath.Join(dir, "test.db"))
+		if err != nil {
+			t.Fatalf("Open() error = %v", err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatalf("Close() error = %v", err)
+		}
+		return
+	}
+	t.Parallel()
+
+	cacheDir := t.TempDir()
+	const processes = 8
+	cmds := make([]*exec.Cmd, processes)
+	outputs := make([]bytes.Buffer, processes)
+	for i := range processes {
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestOpen_ConcurrentProcesses$")
+		cmd.Env = append(os.Environ(), "TURSO_GO_CACHE_DIR="+cacheDir, childDBDirEnv+"="+t.TempDir())
+		cmd.Stdout = &outputs[i]
+		cmd.Stderr = &outputs[i]
+		if err := cmd.Start(); err != nil {
+			t.Fatalf("start process %d: %v", i, err)
+		}
+		cmds[i] = cmd
+	}
+	for i, cmd := range cmds {
+		if err := cmd.Wait(); err != nil {
+			t.Errorf("process %d: %v\n%s", i, err, outputs[i].String())
+		}
+	}
+}
 
 func TestOpen_Constraints(t *testing.T) {
 	t.Parallel()
