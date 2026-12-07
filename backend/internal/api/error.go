@@ -2,26 +2,19 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 
-	"github.com/ogen-go/ogen/ogenerrors"
-
 	"github.com/sena1267/musculus/backend/internal/openapi"
 	"github.com/sena1267/musculus/backend/internal/store"
 )
 
-const malformedRequestMessage = "リクエストの形式が正しくありません"
-
-var violationMessages = map[store.Violation]string{
-	{Field: store.FieldExerciseName, Reason: store.ReasonBlank}:       "名前を入力してください",
-	{Field: store.FieldExerciseName, Reason: store.ReasonTooLong}:     "名前は50文字以内で入力してください",
-	{Field: store.FieldExerciseBodyPart, Reason: store.ReasonBlank}:   "部位を入力してください",
-	{Field: store.FieldExerciseBodyPart, Reason: store.ReasonTooLong}: "部位は20文字以内で入力してください",
+var fieldLabels = map[store.Field]string{
+	store.FieldExerciseName:     "名前",
+	store.FieldExerciseBodyPart: "部位",
 }
 
 // NewError は、各操作が返したエラーを HTTP のレスポンスに変換します。
@@ -63,36 +56,26 @@ func internalError(err error) *openapi.ErrorStatusCode {
 func validationMessage(e *store.ValidationError) (string, error) {
 	messages := make([]string, 0, len(e.Violations))
 	for _, v := range e.Violations {
-		message, ok := violationMessages[v]
-		if !ok {
-			return "", fmt.Errorf("no message for violation %+v", v)
+		message, err := violationMessage(v)
+		if err != nil {
+			return "", err
 		}
 		messages = append(messages, message)
 	}
 	return strings.Join(messages, "、"), nil
 }
 
-func handleServerError(_ context.Context, w http.ResponseWriter, _ *http.Request, err error) {
-	status := http.StatusInternalServerError
-	message := http.StatusText(status)
-
-	var requestErr *ogenerrors.DecodeRequestError
-	var paramsErr *ogenerrors.DecodeParamsError
-	if errors.As(err, &requestErr) || errors.As(err, &paramsErr) {
-		status = http.StatusBadRequest
-		message = malformedRequestMessage
-	} else {
-		slog.Error("api server error", "error", err)
+func violationMessage(v store.Violation) (string, error) {
+	label, ok := fieldLabels[v.Field]
+	if !ok {
+		return "", fmt.Errorf("no label for field %q", v.Field)
 	}
-
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-
-	body, err := json.Marshal(openapi.Error{Message: message})
-	if err != nil {
-		slog.Error("encode error response", "error", err)
-	}
-	if _, err := w.Write(body); err != nil {
-		slog.Error("write error response", "error", err)
+	switch v.Reason {
+	case store.ReasonBlank:
+		return fmt.Sprintf("%sを入力してください", label), nil
+	case store.ReasonTooLong:
+		return fmt.Sprintf("%sは%d文字以内で入力してください", label, v.MaxLength), nil
+	default:
+		return "", fmt.Errorf("no message for reason %q", v.Reason)
 	}
 }

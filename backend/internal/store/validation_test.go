@@ -14,9 +14,9 @@ func TestExerciseStore_Create_Validation(t *testing.T) {
 
 	var (
 		nameBlank       = store.Violation{Field: store.FieldExerciseName, Reason: store.ReasonBlank}
-		nameTooLong     = store.Violation{Field: store.FieldExerciseName, Reason: store.ReasonTooLong}
+		nameTooLong     = store.Violation{Field: store.FieldExerciseName, Reason: store.ReasonTooLong, MaxLength: 50}
 		bodyPartBlank   = store.Violation{Field: store.FieldExerciseBodyPart, Reason: store.ReasonBlank}
-		bodyPartTooLong = store.Violation{Field: store.FieldExerciseBodyPart, Reason: store.ReasonTooLong}
+		bodyPartTooLong = store.Violation{Field: store.FieldExerciseBodyPart, Reason: store.ReasonTooLong, MaxLength: 20}
 	)
 	tests := []struct {
 		name     string
@@ -25,6 +25,7 @@ func TestExerciseStore_Create_Validation(t *testing.T) {
 		want     []store.Violation
 	}{
 		{"name of 50 characters", strings.Repeat("あ", 50), "胸", nil},
+		{"name of 50 characters with spaces around", " " + strings.Repeat("あ", 50) + "　", "胸", nil},
 		{"body part of 20 characters", "ベンチプレス", strings.Repeat("あ", 20), nil},
 		{"empty name", "", "胸", []store.Violation{nameBlank}},
 		{"name of spaces", " \t　", "胸", []store.Violation{nameBlank}},
@@ -63,5 +64,35 @@ func TestExerciseStore_Create_Validation(t *testing.T) {
 				t.Errorf("List() = %+v, want nothing saved", list)
 			}
 		})
+	}
+}
+
+func TestExerciseStore_Create_TrimsSpaces(t *testing.T) {
+	t.Parallel()
+	s := newExerciseStore(t)
+
+	got, err := s.Create(t.Context(), " ベンチプレス　", "\t胸 ")
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if got.Name != "ベンチプレス" || got.BodyPart != "胸" {
+		t.Errorf("Create() = %+v, want the spaces around the values removed", got)
+	}
+
+	if _, err := s.Create(t.Context(), "ベンチプレス　", "胸"); !errors.Is(err, store.ErrConflict) {
+		t.Errorf("Create() with the same name followed by a space: error = %v, want ErrConflict", err)
+	}
+}
+
+func TestViolations(t *testing.T) {
+	t.Parallel()
+	want := []store.Violation{
+		{Field: store.FieldExerciseName, Reason: store.ReasonBlank},
+		{Field: store.FieldExerciseName, Reason: store.ReasonTooLong, MaxLength: 50},
+		{Field: store.FieldExerciseBodyPart, Reason: store.ReasonBlank},
+		{Field: store.FieldExerciseBodyPart, Reason: store.ReasonTooLong, MaxLength: 20},
+	}
+	if got := store.Violations(); !slices.Equal(got, want) {
+		t.Errorf("Violations() = %+v, want %+v", got, want)
 	}
 }

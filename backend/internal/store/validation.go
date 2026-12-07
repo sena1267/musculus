@@ -2,21 +2,12 @@ package store
 
 import (
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
 	"unicode/utf8"
 )
 
 // Field は、不変条件を持つ項目です。
 type Field string
-
-const (
-	// FieldExerciseName は種目の名前です。
-	FieldExerciseName Field = "exercise.name"
-	// FieldExerciseBodyPart は種目の部位です。
-	FieldExerciseBodyPart Field = "exercise.bodyPart"
-)
 
 // Reason は、不変条件に違反した理由です。
 type Reason string
@@ -32,6 +23,8 @@ const (
 type Violation struct {
 	Field  Field
 	Reason Reason
+	// MaxLength は文字数の上限です。Reason が ReasonTooLong のときだけ値を持ちます。
+	MaxLength int
 }
 
 // ValidationError は、保存しようとしたデータが不変条件に違反したことを表します。
@@ -48,19 +41,39 @@ func (e *ValidationError) Error() string {
 	return "validation failed: " + strings.Join(parts, ", ")
 }
 
-var textMaxLength = map[Field]int{
-	FieldExerciseName:     50,
-	FieldExerciseBodyPart: 20,
+type textRule struct {
+	field     Field
+	maxLength int
+}
+
+var textRules []textRule
+
+func newTextRule(field Field, maxLength int) textRule {
+	rule := textRule{field: field, maxLength: maxLength}
+	rule.mustHaveMaxLength()
+	textRules = append(textRules, rule)
+	return rule
+}
+
+func (r textRule) mustHaveMaxLength() {
+	if r.maxLength <= 0 {
+		panic(fmt.Sprintf("store: text rule for %q has no max length; create it with newTextRule", r.field))
+	}
+}
+
+func (r textRule) blank() Violation {
+	return Violation{Field: r.field, Reason: ReasonBlank}
+}
+
+func (r textRule) tooLong() Violation {
+	return Violation{Field: r.field, Reason: ReasonTooLong, MaxLength: r.maxLength}
 }
 
 // Violations は、store が返しうるすべての Violation を返します。
 func Violations() []Violation {
-	violations := make([]Violation, 0, 2*len(textMaxLength))
-	for _, field := range slices.Sorted(maps.Keys(textMaxLength)) {
-		violations = append(violations,
-			Violation{Field: field, Reason: ReasonBlank},
-			Violation{Field: field, Reason: ReasonTooLong},
-		)
+	violations := make([]Violation, 0, 2*len(textRules))
+	for _, rule := range textRules {
+		violations = append(violations, rule.blank(), rule.tooLong())
 	}
 	return violations
 }
@@ -69,13 +82,16 @@ type validator struct {
 	violations []Violation
 }
 
-func (v *validator) text(field Field, value string) {
+func (v *validator) text(rule textRule, value string) string {
+	rule.mustHaveMaxLength()
+	value = strings.TrimSpace(value)
 	switch {
-	case strings.TrimSpace(value) == "":
-		v.violations = append(v.violations, Violation{Field: field, Reason: ReasonBlank})
-	case utf8.RuneCountInString(value) > textMaxLength[field]:
-		v.violations = append(v.violations, Violation{Field: field, Reason: ReasonTooLong})
+	case value == "":
+		v.violations = append(v.violations, rule.blank())
+	case utf8.RuneCountInString(value) > rule.maxLength:
+		v.violations = append(v.violations, rule.tooLong())
 	}
+	return value
 }
 
 func (v *validator) err() error {

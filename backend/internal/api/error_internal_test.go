@@ -7,18 +7,18 @@ import (
 	"github.com/sena1267/musculus/backend/internal/store"
 )
 
-func TestViolationMessages(t *testing.T) {
+func TestViolationMessage(t *testing.T) {
 	t.Parallel()
 	violations := store.Violations()
 
 	for _, v := range violations {
-		if violationMessages[v] == "" {
-			t.Errorf("violationMessages has no message for %+v", v)
+		if _, err := violationMessage(v); err != nil {
+			t.Errorf("violationMessage(%+v) error = %v", v, err)
 		}
 	}
-	for v := range violationMessages {
-		if !slices.Contains(violations, v) {
-			t.Errorf("violationMessages has a message for %+v, which store never returns", v)
+	for field := range fieldLabels {
+		if !slices.ContainsFunc(violations, func(v store.Violation) bool { return v.Field == field }) {
+			t.Errorf("fieldLabels has a label for %q, which store never returns", field)
 		}
 	}
 }
