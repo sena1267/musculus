@@ -32,7 +32,7 @@ func newServer(t *testing.T) (server http.Handler, closeDB func()) {
 	if err := database.Migrate(t.Context(), db); err != nil {
 		t.Fatalf("migrate database: %v", err)
 	}
-	server, err = openapi.NewServer(api.NewHandler(store.NewExerciseStore(db)))
+	server, err = api.NewServer(store.NewExerciseStore(db))
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}
@@ -40,22 +40,37 @@ func newServer(t *testing.T) (server http.Handler, closeDB func()) {
 }
 
 // request はリクエストを送り、ステータスコードが wantStatus であることを確かめてから、レスポンスの JSON を T に変換します。
+// body が空でなければ、Content-Type を application/json にします。
 func request[T any](t *testing.T, server http.Handler, method, path, body string, wantStatus int) T {
 	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	contentType := ""
 	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
+		contentType = "application/json"
+	}
+	got, _ := requestAs[T](t, server, method, path, contentType, body, wantStatus)
+	return got
+}
+
+// requestAs は request と同じことを、Content-Type を contentType にして行い、レスポンスのヘッダーも返します。
+func requestAs[T any](t *testing.T, server http.Handler, method, path, contentType, body string, wantStatus int) (T, http.Header) {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	rec := httptest.NewRecorder()
 	server.ServeHTTP(rec, req)
 	if rec.Code != wantStatus {
 		t.Fatalf("%s %s: status = %d, want %d (body: %s)", method, path, rec.Code, wantStatus, rec.Body)
 	}
+	if strings.HasSuffix(rec.Body.String(), "\n") {
+		t.Errorf("%s %s: body %q ends with a newline", method, path, rec.Body)
+	}
 	var got T
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("%s %s: decode %s: %v", method, path, rec.Body, err)
 	}
-	return got
+	return got, rec.Header()
 }
 
 func TestExercises(t *testing.T) {
@@ -86,6 +101,92 @@ func TestExercises_Errors(t *testing.T) {
 		server, _ := newServer(t)
 		request[openapi.Exercise](t, server, http.MethodPost, "/api/exercises", benchPress, http.StatusOK)
 		request[openapi.Error](t, server, http.MethodPost, "/api/exercises", benchPress, http.StatusConflict)
+	})
+
+	t.Run("invalid exercise", func(t *testing.T) {
+		t.Parallel()
+		server, _ := newServer(t)
+		tests := []struct {
+			name string
+			body string
+			want string
+		}{
+			{"empty name", `{"name":"","bodyPart":"胸"}`, "名前を入力してください"},
+			{"long name", `{"name":"` + strings.Repeat("あ", 51) + `","bodyPart":"胸"}`, "名前は50文字以内で入力してください"},
+			{"blank body part", `{"name":"ベンチプレス","bodyPart":"　"}`, "部位を入力してください"},
+			{"long body part", `{"name":"ベンチプレス","bodyPart":"` + strings.Repeat("あ", 21) + `"}`, "部位は20文字以内で入力してください"},
+			{"two violations", `{"name":" ","bodyPart":""}`, "名前を入力してください、部位を入力してください"},
+		}
+		for _, tt := range tests {
+			got := request[openapi.Error](t, server, http.MethodPost, "/api/exercises", tt.body, http.StatusBadRequest)
+			if got.Message != tt.want {
+				t.Errorf("%s: message = %q, want %q", tt.name, got.Message, tt.want)
+			}
+		}
+	})
+
+	t.Run("malformed request", func(t *testing.T) {
+		t.Parallel()
+		server, _ := newServer(t)
+		tests := []struct {
+			name   string
+			method string
+			path   string
+			body   string
+		}{
+			{"broken JSON", http.MethodPost, "/api/exercises", `{"name":`},
+			{"missing field", http.MethodPost, "/api/exercises", `{"name":"ベンチプレス"}`},
+			{"wrong type", http.MethodPost, "/api/exercises", `{"name":1,"bodyPart":"胸"}`},
+			{"id is not a UUID", http.MethodGet, "/api/exercises/abc", ""},
+		}
+		for _, tt := range tests {
+			got := request[openapi.Error](t, server, tt.method, tt.path, tt.body, http.StatusBadRequest)
+			if got.Message != "リクエストの形式が正しくありません" {
+				t.Errorf("%s: message = %q", tt.name, got.Message)
+			}
+		}
+	})
+
+	t.Run("spaces around values are removed", func(t *testing.T) {
+		t.Parallel()
+		server, _ := newServer(t)
+		created := request[openapi.Exercise](t, server, http.MethodPost, "/api/exercises", `{"name":" ベンチプレス　","bodyPart":" 胸 "}`, http.StatusOK)
+		if created.Name != "ベンチプレス" || created.BodyPart != "胸" {
+			t.Errorf("created = %+v, want the spaces around the values removed", created)
+		}
+		request[openapi.Error](t, server, http.MethodPost, "/api/exercises", `{"name":"ベンチプレス　","bodyPart":"胸"}`, http.StatusConflict)
+	})
+
+	t.Run("unsupported content type", func(t *testing.T) {
+		t.Parallel()
+		server, _ := newServer(t)
+		got, _ := requestAs[openapi.Error](t, server, http.MethodPost, "/api/exercises", "text/plain", benchPress, http.StatusUnsupportedMediaType)
+		if got.Message != "Unsupported Media Type" {
+			t.Errorf("message = %q", got.Message)
+		}
+	})
+
+	t.Run("unknown URL", func(t *testing.T) {
+		t.Parallel()
+		server, _ := newServer(t)
+		for _, path := range []string{"/", "/api/unknown", "/api/exercises/01900000-0000-7000-8000-000000000000/unknown"} {
+			got := request[openapi.Error](t, server, http.MethodGet, path, "", http.StatusNotFound)
+			if got.Message != "Not Found" {
+				t.Errorf("%s: message = %q", path, got.Message)
+			}
+		}
+	})
+
+	t.Run("method not allowed", func(t *testing.T) {
+		t.Parallel()
+		server, _ := newServer(t)
+		got, header := requestAs[openapi.Error](t, server, http.MethodDelete, "/api/exercises", "", "", http.StatusMethodNotAllowed)
+		if got.Message != "Method Not Allowed" {
+			t.Errorf("message = %q", got.Message)
+		}
+		if allow := header.Get("Allow"); allow != "GET,POST" {
+			t.Errorf("Allow = %q, want %q", allow, "GET,POST")
+		}
 	})
 
 	t.Run("unknown id", func(t *testing.T) {

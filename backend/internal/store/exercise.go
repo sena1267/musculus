@@ -20,6 +20,18 @@ var (
 	ErrConflict = errors.New("conflict")
 )
 
+const (
+	// FieldExerciseName は種目の名前です。
+	FieldExerciseName Field = "exercise.name"
+	// FieldExerciseBodyPart は種目の部位です。
+	FieldExerciseBodyPart Field = "exercise.bodyPart"
+)
+
+var (
+	exerciseNameRule     = newTextRule(FieldExerciseName, 50)
+	exerciseBodyPartRule = newTextRule(FieldExerciseBodyPart, 20)
+)
+
 // Exercise は exercise テーブルの1行です。
 type Exercise struct {
 	ID        string
@@ -38,8 +50,16 @@ func NewExerciseStore(db *sql.DB) *ExerciseStore {
 	return &ExerciseStore{queries: sqlcgen.New(db)}
 }
 
-// Create は種目を登録し、登録した行を返します。name が登録済みなら ErrConflict を返します。
+// Create は、name と bodyPart の前後の空白を除いて種目を登録し、登録した行を返します。
+// 不変条件に違反していれば *ValidationError を、name が登録済みなら ErrConflict を返します。
 func (s *ExerciseStore) Create(ctx context.Context, name, bodyPart string) (Exercise, error) {
+	var v validator
+	name = v.text(exerciseNameRule, name)
+	bodyPart = v.text(exerciseBodyPartRule, bodyPart)
+	if err := v.err(); err != nil {
+		return Exercise{}, err
+	}
+
 	exercise, err := s.queries.CreateExercise(ctx, sqlcgen.CreateExerciseParams{
 		ID:       genid.New(),
 		Name:     name,

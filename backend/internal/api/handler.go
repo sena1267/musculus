@@ -15,11 +15,6 @@ type Handler struct {
 	exercises *store.ExerciseStore
 }
 
-// NewHandler は exercises を使う Handler を作ります。
-func NewHandler(exercises *store.ExerciseStore) *Handler {
-	return &Handler{exercises: exercises}
-}
-
 func (h *Handler) GetHealth(ctx context.Context) (*openapi.Health, error) {
 	return &openapi.Health{Status: openapi.HealthStatusOk}, nil
 }
