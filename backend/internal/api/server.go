@@ -49,8 +49,21 @@ func (w *responseWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
+func responseStarted(w http.ResponseWriter) bool {
+	for {
+		switch t := w.(type) {
+		case *responseWriter:
+			return t.started
+		case interface{ Unwrap() http.ResponseWriter }:
+			w = t.Unwrap()
+		default:
+			return false
+		}
+	}
+}
+
 func handleServerError(_ context.Context, w http.ResponseWriter, _ *http.Request, err error) {
-	if rw, ok := w.(*responseWriter); ok && rw.started {
+	if responseStarted(w) {
 		slog.Error("api server error after the response started", "error", err)
 		return
 	}
