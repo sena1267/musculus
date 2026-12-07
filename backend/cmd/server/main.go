@@ -49,7 +49,7 @@ func run() error {
 		return fmt.Errorf("migrate database: %w", err)
 	}
 
-	handler, err := api.NewServer(store.NewExerciseStore(db))
+	handler, err := api.NewServer(store.NewExerciseStore(db), store.NewWorkoutSetStore(db))
 	if err != nil {
 		return fmt.Errorf("api new server: %w", err)
 	}

@@ -15,7 +15,7 @@ func (h *Handler) CreateExercise(ctx context.Context, req *openapi.CreateExercis
 		return nil, fmt.Errorf("create exercise handler: %w", err)
 	}
 
-	return toResponse(exercise)
+	return toExerciseResponse(exercise)
 }
 
 // GetExercise は種目を1件返します。
@@ -25,7 +25,7 @@ func (h *Handler) GetExercise(ctx context.Context, params openapi.GetExercisePar
 		return nil, fmt.Errorf("get exercise handler: %w", err)
 	}
 
-	return toResponse(exercise)
+	return toExerciseResponse(exercise)
 }
 
 // ListExercises はすべての種目を返します。
@@ -37,7 +37,7 @@ func (h *Handler) ListExercises(ctx context.Context) (*openapi.ExerciseList, err
 
 	items := make([]openapi.Exercise, 0, len(exercises))
 	for _, e := range exercises {
-		item, err := toResponse(e)
+		item, err := toExerciseResponse(e)
 		if err != nil {
 			return nil, fmt.Errorf("list exercise handler: %w", err)
 		}
@@ -47,7 +47,7 @@ func (h *Handler) ListExercises(ctx context.Context) (*openapi.ExerciseList, err
 	return &openapi.ExerciseList{Items: items}, nil
 }
 
-func toResponse(e store.Exercise) (*openapi.Exercise, error) {
+func toExerciseResponse(e store.Exercise) (*openapi.Exercise, error) {
 	res := &openapi.Exercise{Name: e.Name, BodyPart: e.BodyPart, CreatedAt: e.CreatedAt}
 	if err := res.ID.UnmarshalText([]byte(e.ID)); err != nil {
 		return nil, fmt.Errorf("parse exercise id: %w", err)

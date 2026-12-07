@@ -14,10 +14,10 @@ import (
 
 const malformedRequestMessage = "リクエストの形式が正しくありません"
 
-// NewServer は exercises を使う API サーバーを作ります。
-func NewServer(exercises *store.ExerciseStore) (http.Handler, error) {
+// NewServer は exercises と workoutSets を使う API サーバーを作ります。
+func NewServer(exercises *store.ExerciseStore, workoutSets *store.WorkoutSetStore) (http.Handler, error) {
 	server, err := openapi.NewServer(
-		&Handler{exercises: exercises},
+		&Handler{exercises: exercises, workoutSets: workoutSets},
 		openapi.WithErrorHandler(handleServerError),
 		openapi.WithNotFound(handleNotFound),
 		openapi.WithMethodNotAllowed(handleMethodNotAllowed),

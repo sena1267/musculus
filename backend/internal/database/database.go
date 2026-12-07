@@ -43,6 +43,11 @@ func IsUniqueViolation(err error) bool {
 	return errors.Is(err, turso.ErrTursoConstraint) && strings.Contains(err.Error(), "UNIQUE constraint failed")
 }
 
+// IsForeignKeyViolation は、err が外部キー制約の違反かどうかを返します。
+func IsForeignKeyViolation(err error) bool {
+	return errors.Is(err, turso.ErrTursoConstraint) && strings.Contains(err.Error(), "FOREIGN KEY constraint failed")
+}
+
 type foreignKeysConnector struct {
 	driver.Connector
 }

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sena1267/musculus/backend/internal/store"
 )
@@ -84,6 +85,71 @@ func TestExerciseStore_Create_TrimsSpaces(t *testing.T) {
 	}
 }
 
+func TestWorkoutSetStore_Create_Validation(t *testing.T) {
+	t.Parallel()
+
+	var (
+		weightOutOfRange = store.Violation{Field: store.FieldWorkoutSetWeight, Reason: store.ReasonOutOfRange, Min: 0, Max: 1000}
+		repsOutOfRange   = store.Violation{Field: store.FieldWorkoutSetReps, Reason: store.ReasonOutOfRange, Min: 1, Max: 1000}
+		memoTooLong      = store.Violation{Field: store.FieldWorkoutSetMemo, Reason: store.ReasonTooLong, MaxLength: 500}
+	)
+	tests := []struct {
+		name   string
+		weight float64
+		reps   int
+		memo   string
+		want   []store.Violation
+	}{
+		{"weight of 0", 0, 10, "", nil},
+		{"weight of 1000", 1000, 10, "", nil},
+		{"weight below 0", -0.5, 10, "", []store.Violation{weightOutOfRange}},
+		{"weight above 1000", 1000.5, 10, "", []store.Violation{weightOutOfRange}},
+		{"reps of 1", 60, 1, "", nil},
+		{"reps of 1000", 60, 1000, "", nil},
+		{"reps of 0", 60, 0, "", []store.Violation{repsOutOfRange}},
+		{"reps of 1001", 60, 1001, "", []store.Violation{repsOutOfRange}},
+		{"memo of 500 characters", 60, 10, strings.Repeat("あ", 500), nil},
+		{"memo of 500 characters with spaces around", 60, 10, " " + strings.Repeat("あ", 500) + "　", nil},
+		{"memo of 501 characters", 60, 10, strings.Repeat("あ", 501), []store.Violation{memoTooLong}},
+		{"all invalid", -1, 0, strings.Repeat("あ", 501), []store.Violation{weightOutOfRange, repsOutOfRange, memoTooLong}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			s, exerciseID := newWorkoutSetStore(t)
+
+			_, err := s.Create(t.Context(), store.NewWorkoutSet{
+				ExerciseID:  exerciseID,
+				PerformedAt: time.Now(),
+				Weight:      tt.weight,
+				Reps:        tt.reps,
+				Memo:        tt.memo,
+			})
+			if tt.want == nil {
+				if err != nil {
+					t.Fatalf("Create() error = %v", err)
+				}
+				return
+			}
+			var validationErr *store.ValidationError
+			if !errors.As(err, &validationErr) {
+				t.Fatalf("Create() error = %v, want *store.ValidationError", err)
+			}
+			if !slices.Equal(validationErr.Violations, tt.want) {
+				t.Errorf("violations = %+v, want %+v", validationErr.Violations, tt.want)
+			}
+
+			list, err := s.List(t.Context())
+			if err != nil {
+				t.Fatalf("List() error = %v", err)
+			}
+			if len(list) != 0 {
+				t.Errorf("List() = %+v, want nothing saved", list)
+			}
+		})
+	}
+}
+
 func TestViolations(t *testing.T) {
 	t.Parallel()
 	want := []store.Violation{
@@ -91,6 +157,10 @@ func TestViolations(t *testing.T) {
 		{Field: store.FieldExerciseName, Reason: store.ReasonTooLong, MaxLength: 50},
 		{Field: store.FieldExerciseBodyPart, Reason: store.ReasonBlank},
 		{Field: store.FieldExerciseBodyPart, Reason: store.ReasonTooLong, MaxLength: 20},
+		{Field: store.FieldWorkoutSetExerciseID, Reason: store.ReasonNotFound},
+		{Field: store.FieldWorkoutSetWeight, Reason: store.ReasonOutOfRange, Min: 0, Max: 1000},
+		{Field: store.FieldWorkoutSetReps, Reason: store.ReasonOutOfRange, Min: 1, Max: 1000},
+		{Field: store.FieldWorkoutSetMemo, Reason: store.ReasonTooLong, MaxLength: 500},
 	}
 	if got := store.Violations(); !slices.Equal(got, want) {
 		t.Errorf("Violations() = %+v, want %+v", got, want)

@@ -68,13 +68,14 @@ func TestOpen_Constraints(t *testing.T) {
 	}
 
 	tests := []struct {
-		name   string
-		query  string
-		unique bool
+		name       string
+		query      string
+		unique     bool
+		foreignKey bool
 	}{
-		{"unique", "INSERT INTO parent VALUES ('2', 'a')", true},
-		{"not null", "INSERT INTO parent VALUES ('2', NULL)", false},
-		{"foreign key", "INSERT INTO child VALUES ('unknown')", false},
+		{"unique", "INSERT INTO parent VALUES ('2', 'a')", true, false},
+		{"not null", "INSERT INTO parent VALUES ('2', NULL)", false, false},
+		{"foreign key", "INSERT INTO child VALUES ('unknown')", false, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -84,6 +85,9 @@ func TestOpen_Constraints(t *testing.T) {
 			}
 			if got := database.IsUniqueViolation(err); got != tt.unique {
 				t.Errorf("IsUniqueViolation(%v) = %v, want %v", err, got, tt.unique)
+			}
+			if got := database.IsForeignKeyViolation(err); got != tt.foreignKey {
+				t.Errorf("IsForeignKeyViolation(%v) = %v, want %v", err, got, tt.foreignKey)
 			}
 		})
 	}

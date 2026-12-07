@@ -40,6 +40,65 @@ func (s *CreateExercise) SetBodyPart(val string) {
 	s.BodyPart = val
 }
 
+// Ref: #/components/schemas/CreateWorkoutSet
+type CreateWorkoutSet struct {
+	ExerciseId  uuid.UUID `json:"exerciseId"`
+	PerformedAt time.Time `json:"performedAt"`
+	Weight      float64   `json:"weight"`
+	Reps        int32     `json:"reps"`
+	Memo        OptString `json:"memo"`
+}
+
+// GetExerciseId returns the value of ExerciseId.
+func (s *CreateWorkoutSet) GetExerciseId() uuid.UUID {
+	return s.ExerciseId
+}
+
+// GetPerformedAt returns the value of PerformedAt.
+func (s *CreateWorkoutSet) GetPerformedAt() time.Time {
+	return s.PerformedAt
+}
+
+// GetWeight returns the value of Weight.
+func (s *CreateWorkoutSet) GetWeight() float64 {
+	return s.Weight
+}
+
+// GetReps returns the value of Reps.
+func (s *CreateWorkoutSet) GetReps() int32 {
+	return s.Reps
+}
+
+// GetMemo returns the value of Memo.
+func (s *CreateWorkoutSet) GetMemo() OptString {
+	return s.Memo
+}
+
+// SetExerciseId sets the value of ExerciseId.
+func (s *CreateWorkoutSet) SetExerciseId(val uuid.UUID) {
+	s.ExerciseId = val
+}
+
+// SetPerformedAt sets the value of PerformedAt.
+func (s *CreateWorkoutSet) SetPerformedAt(val time.Time) {
+	s.PerformedAt = val
+}
+
+// SetWeight sets the value of Weight.
+func (s *CreateWorkoutSet) SetWeight(val float64) {
+	s.Weight = val
+}
+
+// SetReps sets the value of Reps.
+func (s *CreateWorkoutSet) SetReps(val int32) {
+	s.Reps = val
+}
+
+// SetMemo sets the value of Memo.
+func (s *CreateWorkoutSet) SetMemo(val OptString) {
+	s.Memo = val
+}
+
 // Ref: #/components/schemas/Error
 type Error struct {
 	Message string `json:"message"`
@@ -192,4 +251,146 @@ func (s *HealthStatus) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// NewOptString returns new OptString with value set to v.
+func NewOptString(v string) OptString {
+	return OptString{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptString is optional string.
+type OptString struct {
+	Value string
+	Set   bool
+}
+
+// IsSet returns true if OptString was set.
+func (o OptString) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptString) Reset() {
+	var v string
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptString) SetTo(v string) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptString) Get() (v string, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// Ref: #/components/schemas/WorkoutSet
+type WorkoutSet struct {
+	ID          uuid.UUID `json:"id"`
+	ExerciseId  uuid.UUID `json:"exerciseId"`
+	PerformedAt time.Time `json:"performedAt"`
+	Weight      float64   `json:"weight"`
+	Reps        int32     `json:"reps"`
+	Memo        string    `json:"memo"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
+
+// GetID returns the value of ID.
+func (s *WorkoutSet) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetExerciseId returns the value of ExerciseId.
+func (s *WorkoutSet) GetExerciseId() uuid.UUID {
+	return s.ExerciseId
+}
+
+// GetPerformedAt returns the value of PerformedAt.
+func (s *WorkoutSet) GetPerformedAt() time.Time {
+	return s.PerformedAt
+}
+
+// GetWeight returns the value of Weight.
+func (s *WorkoutSet) GetWeight() float64 {
+	return s.Weight
+}
+
+// GetReps returns the value of Reps.
+func (s *WorkoutSet) GetReps() int32 {
+	return s.Reps
+}
+
+// GetMemo returns the value of Memo.
+func (s *WorkoutSet) GetMemo() string {
+	return s.Memo
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WorkoutSet) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *WorkoutSet) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetExerciseId sets the value of ExerciseId.
+func (s *WorkoutSet) SetExerciseId(val uuid.UUID) {
+	s.ExerciseId = val
+}
+
+// SetPerformedAt sets the value of PerformedAt.
+func (s *WorkoutSet) SetPerformedAt(val time.Time) {
+	s.PerformedAt = val
+}
+
+// SetWeight sets the value of Weight.
+func (s *WorkoutSet) SetWeight(val float64) {
+	s.Weight = val
+}
+
+// SetReps sets the value of Reps.
+func (s *WorkoutSet) SetReps(val int32) {
+	s.Reps = val
+}
+
+// SetMemo sets the value of Memo.
+func (s *WorkoutSet) SetMemo(val string) {
+	s.Memo = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WorkoutSet) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/WorkoutSetList
+type WorkoutSetList struct {
+	Items []WorkoutSet `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *WorkoutSetList) GetItems() []WorkoutSet {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *WorkoutSetList) SetItems(val []WorkoutSet) {
+	s.Items = val
 }

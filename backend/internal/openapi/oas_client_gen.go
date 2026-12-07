@@ -25,6 +25,10 @@ type Invoker interface {
 	//
 	// POST /api/exercises
 	CreateExercise(ctx context.Context, request *CreateExercise) (*Exercise, error)
+	// CreateWorkoutSet invokes createWorkoutSet operation.
+	//
+	// POST /api/workout-sets
+	CreateWorkoutSet(ctx context.Context, request *CreateWorkoutSet) (*WorkoutSet, error)
 	// GetExercise invokes getExercise operation.
 	//
 	// GET /api/exercises/{id}
@@ -35,10 +39,18 @@ type Invoker interface {
 	//
 	// GET /api/health
 	GetHealth(ctx context.Context) (*Health, error)
+	// GetWorkoutSet invokes getWorkoutSet operation.
+	//
+	// GET /api/workout-sets/{id}
+	GetWorkoutSet(ctx context.Context, params GetWorkoutSetParams) (*WorkoutSet, error)
 	// ListExercises invokes listExercises operation.
 	//
 	// GET /api/exercises
 	ListExercises(ctx context.Context) (*ExerciseList, error)
+	// ListWorkoutSets invokes listWorkoutSets operation.
+	//
+	// GET /api/workout-sets
+	ListWorkoutSets(ctx context.Context) (*WorkoutSetList, error)
 }
 
 // Client implements OAS client.
@@ -117,6 +129,50 @@ func (c *Client) sendCreateExercise(ctx context.Context, request *CreateExercise
 	}()
 
 	result, err := decodeCreateExerciseResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateWorkoutSet invokes createWorkoutSet operation.
+//
+// POST /api/workout-sets
+func (c *Client) CreateWorkoutSet(ctx context.Context, request *CreateWorkoutSet) (*WorkoutSet, error) {
+	res, err := c.sendCreateWorkoutSet(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateWorkoutSet(ctx context.Context, request *CreateWorkoutSet) (res *WorkoutSet, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/workout-sets"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateWorkoutSetRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeCreateWorkoutSetResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -226,6 +282,65 @@ func (c *Client) sendGetHealth(ctx context.Context) (res *Health, err error) {
 	return result, nil
 }
 
+// GetWorkoutSet invokes getWorkoutSet operation.
+//
+// GET /api/workout-sets/{id}
+func (c *Client) GetWorkoutSet(ctx context.Context, params GetWorkoutSetParams) (*WorkoutSet, error) {
+	res, err := c.sendGetWorkoutSet(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetWorkoutSet(ctx context.Context, params GetWorkoutSetParams) (res *WorkoutSet, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/api/workout-sets/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGetWorkoutSetResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListExercises invokes listExercises operation.
 //
 // GET /api/exercises
@@ -260,6 +375,47 @@ func (c *Client) sendListExercises(ctx context.Context) (res *ExerciseList, err 
 	}()
 
 	result, err := decodeListExercisesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListWorkoutSets invokes listWorkoutSets operation.
+//
+// GET /api/workout-sets
+func (c *Client) ListWorkoutSets(ctx context.Context) (*WorkoutSetList, error) {
+	res, err := c.sendListWorkoutSets(ctx)
+	return res, err
+}
+
+func (c *Client) sendListWorkoutSets(ctx context.Context) (res *WorkoutSetList, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/workout-sets"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeListWorkoutSetsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

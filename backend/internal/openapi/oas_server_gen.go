@@ -12,6 +12,10 @@ type Handler interface {
 	//
 	// POST /api/exercises
 	CreateExercise(ctx context.Context, req *CreateExercise) (*Exercise, error)
+	// CreateWorkoutSet implements createWorkoutSet operation.
+	//
+	// POST /api/workout-sets
+	CreateWorkoutSet(ctx context.Context, req *CreateWorkoutSet) (*WorkoutSet, error)
 	// GetExercise implements getExercise operation.
 	//
 	// GET /api/exercises/{id}
@@ -22,10 +26,18 @@ type Handler interface {
 	//
 	// GET /api/health
 	GetHealth(ctx context.Context) (*Health, error)
+	// GetWorkoutSet implements getWorkoutSet operation.
+	//
+	// GET /api/workout-sets/{id}
+	GetWorkoutSet(ctx context.Context, params GetWorkoutSetParams) (*WorkoutSet, error)
 	// ListExercises implements listExercises operation.
 	//
 	// GET /api/exercises
 	ListExercises(ctx context.Context) (*ExerciseList, error)
+	// ListWorkoutSets implements listWorkoutSets operation.
+	//
+	// GET /api/workout-sets
+	ListWorkoutSets(ctx context.Context) (*WorkoutSetList, error)
 	// NewError creates *ErrorStatusCode from error returned by handler.
 	//
 	// Used for common default response.

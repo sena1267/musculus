@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -10,7 +11,8 @@ import (
 	"github.com/sena1267/musculus/backend/internal/store"
 )
 
-func newExerciseStore(t *testing.T) *store.ExerciseStore {
+// openDB は、マイグレーションを適用した空の DB を開きます。DB はテストの終わりに閉じます。
+func openDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := database.Open(t.Context(), filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -24,7 +26,12 @@ func newExerciseStore(t *testing.T) *store.ExerciseStore {
 	if err := database.Migrate(t.Context(), db); err != nil {
 		t.Fatalf("migrate database: %v", err)
 	}
-	return store.NewExerciseStore(db)
+	return db
+}
+
+func newExerciseStore(t *testing.T) *store.ExerciseStore {
+	t.Helper()
+	return store.NewExerciseStore(openDB(t))
 }
 
 func TestExerciseStore_Create(t *testing.T) {

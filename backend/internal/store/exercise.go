@@ -28,8 +28,8 @@ const (
 )
 
 var (
-	exerciseNameRule     = newTextRule(FieldExerciseName, 50)
-	exerciseBodyPartRule = newTextRule(FieldExerciseBodyPart, 20)
+	exerciseNameRule     = newRequiredTextRule(FieldExerciseName, 50)
+	exerciseBodyPartRule = newRequiredTextRule(FieldExerciseBodyPart, 20)
 )
 
 // Exercise は exercise テーブルの1行です。

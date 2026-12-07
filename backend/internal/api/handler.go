@@ -12,7 +12,8 @@ var _ openapi.Handler = (*Handler)(nil)
 
 // Handler は API の各操作を処理します。
 type Handler struct {
-	exercises *store.ExerciseStore
+	exercises   *store.ExerciseStore
+	workoutSets *store.WorkoutSetStore
 }
 
 func (h *Handler) GetHealth(ctx context.Context) (*openapi.Health, error) {
