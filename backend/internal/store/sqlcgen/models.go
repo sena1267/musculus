@@ -10,3 +10,13 @@ type Exercise struct {
 	BodyPart  string
 	CreatedAt string
 }
+
+type WorkoutSet struct {
+	ID          string
+	ExerciseID  string
+	PerformedAt string
+	Weight      float64
+	Reps        int64
+	Memo        string
+	CreatedAt   string
+}

@@ -32,7 +32,7 @@ func newServer(t *testing.T) (server http.Handler, closeDB func()) {
 	if err := database.Migrate(t.Context(), db); err != nil {
 		t.Fatalf("migrate database: %v", err)
 	}
-	server, err = api.NewServer(store.NewExerciseStore(db))
+	server, err = api.NewServer(store.NewExerciseStore(db), store.NewWorkoutSetStore(db))
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}

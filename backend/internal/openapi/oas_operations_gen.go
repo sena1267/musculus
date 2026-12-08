@@ -6,8 +6,11 @@ package openapi
 type OperationName = string
 
 const (
-	CreateExerciseOperation OperationName = "CreateExercise"
-	GetExerciseOperation    OperationName = "GetExercise"
-	GetHealthOperation      OperationName = "GetHealth"
-	ListExercisesOperation  OperationName = "ListExercises"
+	CreateExerciseOperation   OperationName = "CreateExercise"
+	CreateWorkoutSetOperation OperationName = "CreateWorkoutSet"
+	GetExerciseOperation      OperationName = "GetExercise"
+	GetHealthOperation        OperationName = "GetHealth"
+	GetWorkoutSetOperation    OperationName = "GetWorkoutSet"
+	ListExercisesOperation    OperationName = "ListExercises"
+	ListWorkoutSetsOperation  OperationName = "ListWorkoutSets"
 )

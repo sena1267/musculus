@@ -52,3 +52,41 @@ interface Exercises {
   @operationId("createExercise")
   create(@body exercise: Create<Exercise>): Exercise | Error;
 }
+
+model WorkoutSet {
+  @visibility(Lifecycle.Read)
+  @format("uuid")
+  id: string;
+  @format("uuid")
+  exerciseId: string;
+  performedAt: utcDateTime;
+  weight: float64;
+  reps: int32;
+  memo: string;
+  @visibility(Lifecycle.Read)
+  createdAt: utcDateTime;
+}
+
+model CreateWorkoutSet {
+  ...OmitProperties<Create<WorkoutSet>, "memo">;
+  memo?: string;
+}
+
+model WorkoutSetList {
+  items: WorkoutSet[];
+}
+
+@route("/workout-sets")
+interface WorkoutSets {
+  @get
+  @operationId("listWorkoutSets")
+  list(): WorkoutSetList | Error;
+
+  @get
+  @operationId("getWorkoutSet")
+  get(@path @format("uuid") id: string): WorkoutSet | Error;
+
+  @post
+  @operationId("createWorkoutSet")
+  create(@body workoutSet: CreateWorkoutSet): WorkoutSet | Error;
+}
