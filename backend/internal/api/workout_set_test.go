@@ -144,3 +144,44 @@ func TestWorkoutSets_Errors(t *testing.T) {
 		request[openapi.Error](t, server, http.MethodGet, "/api/workout-sets/01900000-0000-7000-8000-000000000000", "", http.StatusNotFound)
 	})
 }
+
+func TestWorkoutSets_PerformedAtRange(t *testing.T) {
+	t.Parallel()
+
+	t.Run("boundaries are saved and read back", func(t *testing.T) {
+		t.Parallel()
+		for _, performedAt := range []string{"0000-01-01T00:00:00Z", "9999-12-31T23:59:59Z"} {
+			server, exerciseID := newServerWithExercise(t)
+			body := fmt.Sprintf(`{"exerciseId":%q,"performedAt":%q,"weight":60,"reps":10}`, exerciseID, performedAt)
+			created := request[openapi.WorkoutSet](t, server, http.MethodPost, "/api/workout-sets", body, http.StatusOK)
+			if got := created.PerformedAt.Format(time.RFC3339); got != performedAt {
+				t.Errorf("created performedAt = %s, want %s", got, performedAt)
+			}
+
+			got := request[openapi.WorkoutSet](t, server, http.MethodGet, "/api/workout-sets/"+created.ID.String(), "", http.StatusOK)
+			if got != created {
+				t.Errorf("got = %+v, want %+v", got, created)
+			}
+			list := request[openapi.WorkoutSetList](t, server, http.MethodGet, "/api/workout-sets", "", http.StatusOK)
+			if len(list.Items) != 1 || list.Items[0] != created {
+				t.Errorf("list = %+v, want only %+v", list.Items, created)
+			}
+		}
+	})
+
+	t.Run("out of range in UTC", func(t *testing.T) {
+		t.Parallel()
+		server, exerciseID := newServerWithExercise(t)
+		for _, performedAt := range []string{"9999-12-31T23:00:00-05:00", "0000-01-01T00:00:00+09:00"} {
+			body := fmt.Sprintf(`{"exerciseId":%q,"performedAt":%q,"weight":60,"reps":10}`, exerciseID, performedAt)
+			got := request[openapi.Error](t, server, http.MethodPost, "/api/workout-sets", body, http.StatusBadRequest)
+			if want := "日時は0000-01-01T00:00:00Zから9999-12-31T23:59:59Zの間で入力してください"; got.Message != want {
+				t.Errorf("%s: message = %q, want %q", performedAt, got.Message, want)
+			}
+		}
+		list := request[openapi.WorkoutSetList](t, server, http.MethodGet, "/api/workout-sets", "", http.StatusOK)
+		if len(list.Items) != 0 {
+			t.Errorf("list = %+v, want nothing saved", list.Items)
+		}
+	})
+}

@@ -3,6 +3,7 @@ package store
 import (
 	"math"
 	"testing"
+	"time"
 )
 
 func mustPanic(t *testing.T, name string, f func()) {
@@ -51,4 +52,19 @@ func TestValidator_Number_RejectsNaN(t *testing.T) {
 	if v.err() == nil {
 		t.Error("number() with NaN reported no violation")
 	}
+}
+
+func TestValidator_Time_PanicsWithoutRange(t *testing.T) {
+	t.Parallel()
+	mustPanic(t, "time() with a rule not created by newTimeRangeRule", func() {
+		var v validator
+		v.time(timeRangeRule{field: "test.field"}, time.Now())
+	})
+}
+
+func TestNewTimeRangeRule_PanicsWithoutRange(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	mustPanic(t, "newTimeRangeRule() with min equal to max", func() { newTimeRangeRule("test.field", now, now) })
+	mustPanic(t, "newTimeRangeRule() with min after max", func() { newTimeRangeRule("test.field", now, now.Add(-time.Second)) })
 }

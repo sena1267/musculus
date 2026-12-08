@@ -3,6 +3,7 @@ package store
 import (
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -19,6 +20,8 @@ const (
 	ReasonTooLong Reason = "too_long"
 	// ReasonOutOfRange は、値が範囲の外にあることを表します。
 	ReasonOutOfRange Reason = "out_of_range"
+	// ReasonTimeOutOfRange は、日時が範囲の外にあることを表します。
+	ReasonTimeOutOfRange Reason = "time_out_of_range"
 	// ReasonNotFound は、値が指す参照先のデータが存在しないことを表します。
 	ReasonNotFound Reason = "not_found"
 )
@@ -33,6 +36,10 @@ type Violation struct {
 	Min float64
 	// Max は範囲の上限です。Reason が ReasonOutOfRange のときだけ値を持ちます。
 	Max float64
+	// MinTime は日時の範囲の下限（UTC）です。Reason が ReasonTimeOutOfRange のときだけ値を持ちます。
+	MinTime time.Time
+	// MaxTime は日時の範囲の上限（UTC）です。Reason が ReasonTimeOutOfRange のときだけ値を持ちます。
+	MaxTime time.Time
 }
 
 // ValidationError は、保存しようとしたデータが不変条件に違反したことを表します。
@@ -136,6 +143,32 @@ func (r rangeRule) violations() []Violation {
 	return []Violation{r.outOfRange()}
 }
 
+type timeRangeRule struct {
+	field Field
+	min   time.Time
+	max   time.Time
+}
+
+func newTimeRangeRule(field Field, minTime, maxTime time.Time) timeRangeRule {
+	rule := timeRangeRule{field: field, min: minTime.UTC(), max: maxTime.UTC()}
+	rule.mustHaveRange()
+	return register(rule)
+}
+
+func (r timeRangeRule) mustHaveRange() {
+	if !r.min.Before(r.max) {
+		panic(fmt.Sprintf("store: time range rule for %q has no range; create it with newTimeRangeRule", r.field))
+	}
+}
+
+func (r timeRangeRule) outOfRange() Violation {
+	return Violation{Field: r.field, Reason: ReasonTimeOutOfRange, MinTime: r.min, MaxTime: r.max}
+}
+
+func (r timeRangeRule) violations() []Violation {
+	return []Violation{r.outOfRange()}
+}
+
 type referenceRule struct {
 	field Field
 }
@@ -175,6 +208,15 @@ func (v *validator) number(rule rangeRule, value float64) {
 	if !(value >= rule.min && value <= rule.max) {
 		v.violations = append(v.violations, rule.outOfRange())
 	}
+}
+
+func (v *validator) time(rule timeRangeRule, value time.Time) time.Time {
+	rule.mustHaveRange()
+	value = value.UTC().Truncate(time.Second)
+	if value.Before(rule.min) || value.After(rule.max) {
+		v.violations = append(v.violations, rule.outOfRange())
+	}
+	return value
 }
 
 func (v *validator) err() error {

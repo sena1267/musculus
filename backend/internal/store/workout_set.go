@@ -15,6 +15,8 @@ import (
 const (
 	// FieldWorkoutSetExerciseID はセットの種目の ID です。
 	FieldWorkoutSetExerciseID Field = "workoutSet.exerciseId"
+	// FieldWorkoutSetPerformedAt はセットをトレーニングした日時です。
+	FieldWorkoutSetPerformedAt Field = "workoutSet.performedAt"
 	// FieldWorkoutSetWeight はセットの重量（kg）です。
 	FieldWorkoutSetWeight Field = "workoutSet.weight"
 	// FieldWorkoutSetReps はセットの回数です。
@@ -24,10 +26,15 @@ const (
 )
 
 var (
-	workoutSetExerciseIDRule = newReferenceRule(FieldWorkoutSetExerciseID)
-	workoutSetWeightRule     = newRangeRule(FieldWorkoutSetWeight, 0, 1000)
-	workoutSetRepsRule       = newRangeRule(FieldWorkoutSetReps, 1, 1000)
-	workoutSetMemoRule       = newOptionalTextRule(FieldWorkoutSetMemo, 500)
+	workoutSetExerciseIDRule  = newReferenceRule(FieldWorkoutSetExerciseID)
+	workoutSetPerformedAtRule = newTimeRangeRule(
+		FieldWorkoutSetPerformedAt,
+		time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC),
+	)
+	workoutSetWeightRule = newRangeRule(FieldWorkoutSetWeight, 0, 1000)
+	workoutSetRepsRule   = newRangeRule(FieldWorkoutSetReps, 1, 1000)
+	workoutSetMemoRule   = newOptionalTextRule(FieldWorkoutSetMemo, 500)
 )
 
 // WorkoutSet は workout_set テーブルの1行です。
@@ -64,6 +71,7 @@ func NewWorkoutSetStore(db *sql.DB) *WorkoutSetStore {
 // 不変条件に違反しているか、exerciseID の種目が存在しなければ *ValidationError を返します。
 func (s *WorkoutSetStore) Create(ctx context.Context, set NewWorkoutSet) (WorkoutSet, error) {
 	var v validator
+	set.PerformedAt = v.time(workoutSetPerformedAtRule, set.PerformedAt)
 	v.number(workoutSetWeightRule, set.Weight)
 	v.number(workoutSetRepsRule, float64(set.Reps))
 	set.Memo = v.text(workoutSetMemoRule, set.Memo)
@@ -74,7 +82,7 @@ func (s *WorkoutSetStore) Create(ctx context.Context, set NewWorkoutSet) (Workou
 	row, err := s.queries.CreateWorkoutSet(ctx, sqlcgen.CreateWorkoutSetParams{
 		ID:          genid.New(),
 		ExerciseID:  set.ExerciseID,
-		PerformedAt: set.PerformedAt.UTC().Format(time.RFC3339),
+		PerformedAt: set.PerformedAt.Format(time.RFC3339),
 		Weight:      set.Weight,
 		Reps:        int64(set.Reps),
 		Memo:        set.Memo,
