@@ -12,6 +12,7 @@
 .DS_Store
 .idea/
 .vscode/
+.zed/
 
 # プロジェクト内にインストールするツール（make lint が自動で取得する）
 backend/bin/

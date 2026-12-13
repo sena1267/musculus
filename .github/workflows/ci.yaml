@@ -37,6 +37,25 @@ jobs:
           cache-dependency-path: backend/go.sum
       - run: go test ./...
 
+  frontend-check:
+    name: frontend / check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
   api-generated:
     name: api / generated
     runs-on: ubuntu-latest
